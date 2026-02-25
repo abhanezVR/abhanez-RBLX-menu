@@ -1,0 +1,219 @@
+-- LocalScript | StarterPlayerScripts
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local autoRestoreEnabled = true -- controls auto re-enable after respawn
+local savedState = { fly=false, spin=false, spam=false, noclip=false }
+
+local function init(character)
+	local hrp = character:WaitForChild("HumanoidRootPart")
+	local humanoid = character:WaitForChild("Humanoid")
+	local camera = workspace.CurrentCamera
+
+	-- STATES
+	local state = { fly=false, spin=false, spam=false, noclip=false }
+	local flySpeed = 45
+	local spinSpeed = 100
+	local move = {f=0,b=0,l=0,r=0,u=0,d=0}
+	local bv, bav
+	local flyConn, spamThread, noclipConn
+
+	-- ================= UI =================
+	local gui = Instance.new("ScreenGui", player.PlayerGui)
+	gui.ResetOnSpawn = false
+
+	local frame = Instance.new("Frame", gui)
+	frame.Size = UDim2.new(0,320,0,360)
+	frame.Position = UDim2.new(0.5,-160,0.5,-180)
+	frame.Active = true
+	frame.Draggable = true
+	frame.BackgroundColor3 = Color3.fromRGB(15,15,15)
+	Instance.new("UICorner", frame).CornerRadius = UDim.new(0,16)
+
+	local grad = Instance.new("UIGradient", frame)
+	grad.Color = ColorSequence.new{
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(0,255,255)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(150,0,255))
+	}
+	RunService.RenderStepped:Connect(function(dt)
+		grad.Rotation = (grad.Rotation + dt*25) % 360
+	end)
+
+	local stroke = Instance.new("UIStroke", frame)
+	stroke.Color = Color3.fromRGB(0,255,255)
+	stroke.Thickness = 2
+
+	-- Title
+	local title = Instance.new("TextLabel", frame)
+	title.Size = UDim2.new(1,0,0,45)
+	title.BackgroundTransparency = 1
+	title.Text = "Abyan’s lair bitch"
+	title.Font = Enum.Font.GothamBlack
+	title.TextSize = 22
+	title.TextColor3 = Color3.fromRGB(0,255,255)
+
+	-- Bottom Label
+	local bottomLabel = Instance.new("TextLabel", frame)
+	bottomLabel.Size = UDim2.new(1, -10, 0, 20)
+	bottomLabel.Position = UDim2.new(0,5,1,-25)
+	bottomLabel.BackgroundTransparency = 1
+	bottomLabel.TextXAlignment = Enum.TextXAlignment.Left
+	bottomLabel.Text = "sub to abhanez lol"
+	bottomLabel.Font = Enum.Font.GothamBold
+	bottomLabel.TextSize = 14
+	bottomLabel.TextColor3 = Color3.fromRGB(0,255,255)
+
+	-- Button maker
+	local function neonButton(text, y)
+		local b = Instance.new("TextButton", frame)
+		b.Size = UDim2.new(0.85,0,0,42)
+		b.Position = UDim2.new(0.075,0,y,0)
+		b.Text = text
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 18
+		b.TextColor3 = Color3.fromRGB(0,255,255)
+		b.BackgroundColor3 = Color3.fromRGB(20,20,20)
+		Instance.new("UICorner", b)
+		local s = Instance.new("UIStroke", b)
+		s.Color = Color3.fromRGB(0,255,255)
+		s.Thickness = 1.5
+		RunService.RenderStepped:Connect(function()
+			s.Transparency = 0.2 + (math.sin(tick()*3)+1)*0.25
+		end)
+		return b
+	end
+
+	local flyBtn = neonButton("fly", 0.18)
+	local spinBtn = neonButton("spin", 0.32)
+	local spamBtn = neonButton("spam", 0.46)
+	local noclipBtn = neonButton("Noclip", 0.60)
+	local exitBtn = neonButton("abhanez out!", 0.75)
+
+	local function setBtn(btn,on)
+		btn.TextColor3 = on and Color3.fromRGB(0,255,120) or Color3.fromRGB(0,255,255)
+	end
+
+	-- ================= FEATURES =================
+	local function toggleFly(on)
+		if on ~= nil then state.fly = on else state.fly = not state.fly end
+		setBtn(flyBtn, state.fly)
+		savedState.fly = state.fly
+		if state.fly then
+			bv = Instance.new("BodyVelocity", hrp)
+			bv.MaxForce = Vector3.new(1e5,1e5,1e5)
+			flyConn = RunService.RenderStepped:Connect(function()
+				local dir = humanoid.MoveDirection
+				local camCF = camera.CFrame
+				local worldDir = (camCF.RightVector * dir.X) + (camCF.LookVector * dir.Z)
+				bv.Velocity = worldDir * flySpeed
+			end)
+		else
+			if flyConn then flyConn:Disconnect() end
+			if bv then bv:Destroy() end
+		end
+	end
+
+	local function toggleSpin(on)
+		if on ~= nil then state.spin = on else state.spin = not state.spin end
+		setBtn(spinBtn, state.spin)
+		savedState.spin = state.spin
+		if state.spin then
+			bav = Instance.new("BodyAngularVelocity", hrp)
+			bav.MaxTorque = Vector3.new(1e5,1e5,1e5)
+			bav.AngularVelocity = Vector3.new(0, 100, 0)
+		else
+			if bav then bav:Destroy() end
+		end
+	end
+
+	local function toggleSpam(on)
+		if on ~= nil then state.spam = on else state.spam = not state.spam end
+		setBtn(spamBtn, state.spam)
+		savedState.spam = state.spam
+		if state.spam then
+			task.spawn(function()
+				while state.spam do
+					player:Chat("/hi lol spammed ok")
+					task.wait(4)
+				end
+			end)
+		end
+	end
+
+	local function toggleNoclip(on)
+		if on ~= nil then state.noclip = on else state.noclip = not state.noclip end
+		setBtn(noclipBtn, state.noclip)
+		savedState.noclip = state.noclip
+		if state.noclip then
+			noclipConn = RunService.Stepped:Connect(function()
+				for _,v in pairs(char:GetDescendants()) do
+					if v:IsA("BasePart") then v.CanCollide = false end
+				end
+			end)
+		else
+			if noclipConn then noclipConn:Disconnect() end
+		end
+	end
+
+	local function exitAll()
+		autoRestoreEnabled = false -- stop auto re-enable permanently
+		for k in pairs(state) do state[k]=false end
+		if flyConn then flyConn:Disconnect() end
+		if noclipConn then noclipConn:Disconnect() end
+		if bv then bv:Destroy() end
+		if bav then bav:Destroy() end
+		gui:Destroy()
+		for k in pairs(savedState) do savedState[k]=false end
+	end
+
+	-- BUTTONS
+	flyBtn.MouseButton1Click:Connect(function() toggleFly() end)
+	spinBtn.MouseButton1Click:Connect(function() toggleSpin() end)
+	spamBtn.MouseButton1Click:Connect(function() toggleSpam() end)
+	noclipBtn.MouseButton1Click:Connect(function() toggleNoclip() end)
+	exitBtn.MouseButton1Click:Connect(exitAll)
+
+	-- Restore toggles automatically if autoRestoreEnabled
+	if autoRestoreEnabled then
+		if savedState.fly then toggleFly(true) end
+		if savedState.spin then toggleSpin(true) end
+		if savedState.spam then toggleSpam(true) end
+		if savedState.noclip then toggleNoclip(true) end
+	end
+
+	-- INPUT
+	UIS.InputBegan:Connect(function(i,gp)
+		if gp then return end
+		if i.KeyCode == Enum.KeyCode.W then move.f=1 end
+		if i.KeyCode == Enum.KeyCode.S then move.b=1 end
+		if i.KeyCode == Enum.KeyCode.A then move.l=1 end
+		if i.KeyCode == Enum.KeyCode.D then move.r=1 end
+		if i.KeyCode == Enum.KeyCode.Space then move.u=1 end
+		if i.KeyCode == Enum.KeyCode.LeftControl then move.d=1 end
+	end)
+
+	UIS.InputEnded:Connect(function(i)
+		if i.KeyCode == Enum.KeyCode.W then move.f=0 end
+		if i.KeyCode == Enum.KeyCode.S then move.b=0 end
+		if i.KeyCode == Enum.KeyCode.A then move.l=0 end
+		if i.KeyCode == Enum.KeyCode.D then move.r=0 end
+		if i.KeyCode == Enum.KeyCode.Space then move.u=0 end
+		if i.KeyCode == Enum.KeyCode.LeftControl then move.d=0 end
+	end)
+end
+
+-- INITIALIZE
+if player.Character then init(player.Character) end
+
+-- AUTO-RESET HANDLER
+player.CharacterAdded:Connect(function(char)
+	if autoRestoreEnabled then
+		-- Remove old GUI/scripts
+		for _,v in pairs(player.PlayerGui:GetChildren()) do
+			if v:IsA("ScreenGui") then v:Destroy() end
+		end
+		init(char)
+	end
+end)
